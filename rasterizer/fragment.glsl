@@ -1,13 +1,16 @@
 #version 330 core
 
+/// get interpolated position/texture/normal from vertex shader
 in vec3 pos;
 in vec2 uv;
 in vec3 normal;
 
+/// output final fragment color
 out vec4 FragColor;
 
 void main()
 {
+   /// calculate fragment color using x and y position
    FragColor = vec4((pos.x + 1)/2 , (pos.y + 1)/2, 0.0f, 1.0f);
 }
 

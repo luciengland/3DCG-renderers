@@ -10,10 +10,11 @@
 
 using namespace std;
 
+/// load vertex and fragment shader code from GLSL files
 const char *vertexShaderSource = load_file("vertex.glsl");
-
 const char *fragmentShaderSource = load_file("fragment.glsl");
 
+/// update OpenGL viewport dimensions when called w/ new framebuffer size
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
     glViewport(0, 0, width, height);
@@ -21,19 +22,23 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
 int main()
 {
+    /// initialize GLFW framework
     if (!glfwInit())
     {
         std::cerr << "CRITICAL ERROR: Failed to initialize GLFW framework" << std::endl;
         return -1;
     }
 
+    /// configure OpenGL version and compatibility settings
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 
+    /// create 800 x 600 window
     GLFWwindow *window = glfwCreateWindow(800, 600, "CSCI 4620", NULL, NULL);
 
+    /// check if window created successfully
     if (!window)
     {
         std::cerr << "CRITICAL ERROR: Failed to create OS Window via GLFW" << std::endl;
@@ -41,59 +46,67 @@ int main()
         return -1;
     }
 
+    /// set window as current OpenGL context
     glfwMakeContextCurrent(window);
 
+    /// load OpenGL function pointers
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
     {
         std::cerr << "CRITICAL ERROR: GLAD failed to map system OpenGL driver pointers" << std::endl;
         return -1;
     }
 
+    /// compile and link vertex and fragment shaders
     unsigned int shaderProgramTriangle = compileShaderProgram(vertexShaderSource, fragmentShaderSource);
 
-    /// first object
+    /// first object 
+    /// create vertex array and buffer for triangle geometry
     unsigned int VAO_Triangle, VBO_Triangle;
     glGenVertexArrays(1, &VAO_Triangle);
     glGenBuffers(1, &VBO_Triangle);
+    /// upload triangle vertex data to buffer
     glBindBuffer(GL_ARRAY_BUFFER, VBO_Triangle);
     glBufferData(GL_ARRAY_BUFFER, sizeof(triangleVertices), triangleVertices, GL_STATIC_DRAW);
     glBindVertexArray(VAO_Triangle);
-    // positions
+    /// configure vertex position attribute (x, y, z)
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
-    // uvs
+    /// configure texture position attribute (u, v)
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
-    // normals
+    /// configure surface normal attribute (x, y, z)
     glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
 
     /// second object
+    /// create vertex array and buffer for room geometry
     unsigned int VAO_Triangle_room, VBO_Triangle_room;
     glGenVertexArrays(1, &VAO_Triangle_room);
     glGenBuffers(1, &VBO_Triangle_room);
+    /// upload room vertex data to buffer
     glBindBuffer(GL_ARRAY_BUFFER, VBO_Triangle);
     glBufferData(GL_ARRAY_BUFFER, sizeof(roomVertices), roomVertices, GL_STATIC_DRAW);
     glBindVertexArray(VAO_Triangle_room);
-    // positions
+    /// configure vertex position attribute (x, y, z)
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
     glEnableVertexAttribArray(0);
-    // uvs
+    /// configure texture position attribute (u, v)
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
-    // normals
+    /// configure surface normal attribute (x, y, z)
     glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    
+    /// get shader uniform locations for transformation matrices
     int modelToWorldPointer = glGetUniformLocation(shaderProgramTriangle, "modelToWorld");
     int worldToCameraPointer = glGetUniformLocation(shaderProgramTriangle, "worldToCamera");
     int projectionPointer = glGetUniformLocation(shaderProgramTriangle, "projection");
     int toClippingSpacePointer = glGetUniformLocation(shaderProgramTriangle, "toClippingSpace");
 
-    /// personal space for camera, anything close gets clipped
+    /// define near and far clipping planes for camera
     float nearPlane = 0.1f;
     float farPlane = 100.0f;
 
+    /// calculate field of view and viewing dimensions
     float FOV = 45; /// degrees
     float radians = FOV/360 * 2 * 3.14159265f; /// convert to radians
     float aspectRatio = 800 / 600.0f ;
@@ -101,7 +114,8 @@ int main()
     float right = top * aspectRatio;
 
     /// row major
-    /// right-most changes position
+    /// matrix to move first object
+    /// currently: move first object 20 units along negative z-axis
     float modelToWorld[] = 
     {
         1, 0, 0, 0, //
@@ -110,7 +124,7 @@ int main()
         0, 0, 0, 1, // 
     };
 
-    /// row major
+    /// scale room along x and z axis
     float modelToWorld_room[] = 
     {
         30, 0, 0, 0, //
@@ -119,6 +133,7 @@ int main()
         0, 0, 0, 1, // 
     };
 
+    /// initialize camera view matrix as identity matrix
     float worldToCamera[] = 
     {
         1, 0, 0, 0, //
@@ -127,6 +142,7 @@ int main()
         0, 0, 0, 1, // 
     };
     
+    /// define projection matrix for perspective transformation
     float projection[] = 
     {
         1, 0, 0, 0, //
@@ -135,6 +151,7 @@ int main()
         0, 0, -1, 0, //  
     };
 
+    /// define matrix to transform projected coordinates into clipping space
     float toClippingSpace[] = 
     {
         (nearPlane / right), 0, 0, 0, //
@@ -143,36 +160,39 @@ int main()
         0, 0, 0, 1, // 
     };
 
+    /// enable depth testing to determine which surfaces are visible
     glEnable(GL_DEPTH_TEST);
 
+    /// camera's right direction
     float camera_right_x = 1;
     float camera_right_z = 0;
-
+    /// camera's forward direction
     float camera_forward_x = 0;
     float camera_forward_z = -1;
-
+    /// camera's position along x and z axis
     float camera_x = 0;
     float camera_z = 0;
-
+    /// camera movement speed
     float speed = 0.05f;
-
+    /// horizontal camera rotation
     float rotation = 0;
-
+    /// track previous mouse position and window hover state
     double mouse_x = 0;
     double mouse_y = 0;
     bool last_hover = false;
 
+    /// main rendering loop runs until window is closed
     while (!glfwWindowShouldClose(window))
     {
-        /// game loop
-
-        /// rotation
+        /// check if mouse cursor inside window
         if (glfwGetWindowAttrib(window, GLFW_HOVERED))
         {
+            /// get current mouse position
             double x;
             double y;
             glfwGetCursorPos(window, &x, &y);
             
+            /// update camera rotation based on horizontal mouse movement
             if (last_hover)
             {
                 /// rotation
@@ -184,96 +204,108 @@ int main()
 
             else 
             {
-                /// else
+                /// no rotation update when mouse first enters window
             }
-
+            /// save mouse position for next frame
             last_hover = true;
             mouse_x = x;
             mouse_y = y;
+
         } /// end if
-        
+
+        /// reset hover state when mouse leaves window
         else
         {
             last_hover = false;
         }
 
+        /// calculate sine and cosine of camera rotation
         float c = cos(rotation);
         float s = sin(rotation);
 
+        /// update camera's right and forward directions
         camera_right_x = c;
         camera_right_z = -s;
         camera_forward_x = -s;
         camera_forward_z = -c;
 
-        /// update
+        /// move camera left when press A
         if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
         {
             camera_x -= camera_right_x * speed;
             camera_z -= camera_right_z * speed;
         }
-
+        /// move camera right when press D
         if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
         {
             camera_x += camera_right_x * speed;
             camera_z += camera_right_z * speed;
         }
-
+        /// move camera forward when press W
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
         {
             camera_x += camera_forward_x * speed;
             camera_z += camera_forward_z * speed;
         }
-
+        /// move camera backward when press S
         if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
         {
             camera_x -= camera_forward_x * speed;
             camera_z -= camera_forward_z * speed;
         }
 
-        /// camera position
+        /// update camera position in view matrix
         worldToCamera[3] = -(c * camera_x - s * camera_z);
         worldToCamera[11] = -(s * camera_x + c * camera_z);
 
+        /// update camera rotation in view matrix
         worldToCamera[0] = c;
         worldToCamera[2] = -s;
 
         worldToCamera[8] = s;
         worldToCamera[10] = c;
 
-        /// draw
+        /// set background color to black and clear previous frame
         glClearColor(0.f, 0.f, 0.f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        /// first object
+        /// render first object using triangle geometry
         glUseProgram(shaderProgramTriangle);
 
+        /// send transformation matrices to shader
         glUniformMatrix4fv(modelToWorldPointer, 1, GL_TRUE, modelToWorld);
         glUniformMatrix4fv(worldToCameraPointer, 1, GL_TRUE, worldToCamera);
         glUniformMatrix4fv(projectionPointer, 1, GL_TRUE, projection);
         glUniformMatrix4fv(toClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
 
+        /// bind triangle vertex array and draw 2 triangles (6 vertices)
         glBindVertexArray(VAO_Triangle);
         glDrawArrays(GL_TRIANGLES, 0, 6);  /// number of triangles * 2 
         
-        /// second object
+        /// render first object using room transformation matrix
         glUseProgram(shaderProgramTriangle);
 
+        /// send room and camera transformation matrices to shader
         glUniformMatrix4fv(modelToWorldPointer, 1, GL_TRUE, modelToWorld_room);
         glUniformMatrix4fv(worldToCameraPointer, 1, GL_TRUE, worldToCamera);
         glUniformMatrix4fv(projectionPointer, 1, GL_TRUE, projection);
         glUniformMatrix4fv(toClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
 
+        /// bind vertex array and draw 24 vertices
         glBindVertexArray(VAO_Triangle);
         glDrawArrays(GL_TRIANGLES, 0, 24);
 
+        /// display rendered frame and process window events
         glfwSwapBuffers(window);
         glfwPollEvents();
     } /// end while loop
 
+    /// release OpenGL resources
     glDeleteVertexArrays(1, &VAO_Triangle);
     glDeleteBuffers(1, &VBO_Triangle);
     glDeleteProgram(shaderProgramTriangle);
 
+    /// terminate GLFW and exit program
     glfwTerminate();
     return 0;
 }
