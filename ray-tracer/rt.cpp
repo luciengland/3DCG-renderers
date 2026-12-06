@@ -374,11 +374,31 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
   return loaded_triangles;
 } /// end parse_obj()
 
+
+/// load OBJ and add triangles to scene 
+void add_object(const string& path, Vector3 base_color = Vector3{255,255,255}, float reflectivity = 0.2f, Vector3 position = Vector3{0,0,0})
+{
+  /// load triangles from OBJ w/ surface info
+  vector<Triangle> object_triangles = parse_obj(path, base_color, reflectivity);
+
+  /// translate triangle vertices by position offset
+  for (Triangle &triangle : object_triangles)
+  {
+    triangle.vertex1 += position;
+    triangle.vertex2 += position;
+    triangle.vertex3 += position;
+  }
+
+  /// add object triangles to scene 
+  triangles.insert(triangles.end(), object_triangles.begin(), object_triangles.end());
+} /// end add_object()
+
+
 /// cast camera rays and store rendered colors in pixel array
 void render_image()
 {
   /// define position, target view, up direction of camera
-  Vector3 cam_origin = Vector3{0, -5, 1};
+  Vector3 cam_origin = Vector3{0, -9, 1};
   Vector3 cam_lookat = Vector3{0, 0, 1};
   Vector3 cam_up = Vector3{0, 0, 1};
   
@@ -447,8 +467,12 @@ int main()
   /// load triangles from OBJ file
   // triangles = parse_obj("ex.obj");
   // triangles = parse_obj("monkey.obj");
+  // triangles = parse_obj("monkey.obj", Vector3{50,120,255}, 0.2f);
 
-  triangles = parse_obj("monkey.obj", Vector3{50,120,255}, 0.2f);
+  /// load blue monkey on left
+  add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0});
+  /// load red rectangle on right
+  add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,0});
 
   // print number of triangles from OBJ file
   cout << "Triangles loaded: " << triangles.size() << endl;
