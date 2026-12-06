@@ -11,12 +11,8 @@
 using namespace std;
 
 /// set width/height of output image
-// const int width = 640;
-// const int height = 640;
-
-/// temp size for testing
-const int width = 160;
-const int height = 160;
+const int width = 640;
+const int height = 640;
 
 /// array to store RGB values for every pixel
 unsigned char pixels[width * height * 3];
@@ -122,11 +118,13 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   /// initialize closest intersection distance
   float closest_t = INFINITY;
 
-  /////////////////////////////////////////////////////////////////////////////
   /// store info about closest intersecting triangle
   bool hit_found = false;
   Vector3 closest_intersection_point = Vector3{0,0,0};
   Vector3 closest_surface_normal = Vector3{0,0,0};
+  /// store surface info of closest intersecting triangle
+  Vector3 closest_base_color = Vector3{255,255,255};
+  float closest_reflectivity = 0.2f;
 
   /// check ray intersection against every triangle 
  for (const Triangle &triangle : triangles)
@@ -203,6 +201,9 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
         hit_found = true;
         closest_intersection_point = intersection_point;
         closest_surface_normal = surface_normal;
+        /// store surface info of closest intersecting triangle
+        closest_base_color = triangle.base_color;
+        closest_reflectivity = triangle.reflectivity;
     }
   }   /// end for loop
 
@@ -212,8 +213,10 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     return background_color;
   }
 
-  /// set surface base color to white
-  Vector3 base_color = Vector3{255,255,255};
+  /// get base color of closest intersecting triangle
+  Vector3 base_color = closest_base_color;
+  /// get reflectivity of closest intersecting triangle
+  float reflectivity = closest_reflectivity;
   /// define direction from surface toward light source
   Vector3 light_direction = Vector3{0.5,-1,1}.normalize();
   /// calculate ambient lighting 
@@ -235,7 +238,8 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   Vector3 reflection_color = Vector3{0,0,0};
 
   // if (false) /// temp disable reflection/testing
-  if (true)    /// reflection always enabled
+  /// only trace reflected rays if surface is reflective
+  if (reflectivity > 0.0f) 
   {
     /// calculate reflected ray direction (R = D - 2(N dot D)N)
     Vector3 reflection_direction = direction - closest_surface_normal * 2 * closest_surface_normal.dot(direction);
@@ -244,11 +248,12 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     Vector3 reflection_origin = closest_intersection_point + reflection_direction * 0.0001f;
 
     /// recursively trace reflected ray, reduce remaining bounces, multipy reflected color
-    reflection_color = trace_ray(reflection_origin, reflection_direction, bounces - 1) * 0.5;
+    reflection_color = trace_ray(reflection_origin, reflection_direction, bounces - 1) * reflectivity;
     
+    /// color_final = (1 - reflectivity)(color_ambient + color_diffuse) + color_reflected
     /// reduce diffuse and ambient lighting 
-    diffuse *= 0.5;
-    ambient *= 0.5;
+    diffuse *= (1.0f - reflectivity);
+    ambient *= (1.0f - reflectivity);
   }
   /// combine ambient, diffuse, reflected colors
   Vector3 final_color = ambient + diffuse + reflection_color;
@@ -259,8 +264,8 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   return color;
 }
 
-/// load obj file and return triangles
-vector<Triangle> parse_obj(const string& path)
+/// load obj file and return triangles w/ surface info
+vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,255,255}, float reflectivity = 0.2f)
 {
   /// store loaded triangles
   vector<Triangle> loaded_triangles;
@@ -359,8 +364,8 @@ vector<Triangle> parse_obj(const string& path)
         Vector3 v1 = vertices[face_vertex_indices[0]];
         Vector3 v2 = vertices[face_vertex_indices[j]];
         Vector3 v3 = vertices[face_vertex_indices[j + 1]];
-        /// create triangle with vertices v1,v2,v3
-        Triangle triangle = Triangle{v1, v2, v3};
+        /// create triangle with vertices and surface info
+        Triangle triangle = Triangle{v1, v2, v3, base_color, reflectivity};
         /// add triangle to triangle vector
         loaded_triangles.push_back(triangle);
       }
@@ -441,7 +446,9 @@ int main()
 {
   /// load triangles from OBJ file
   // triangles = parse_obj("ex.obj");
-  triangles = parse_obj("monkey.obj");
+  // triangles = parse_obj("monkey.obj");
+
+  triangles = parse_obj("monkey.obj", Vector3{50,120,255}, 0.2f);
 
   // print number of triangles from OBJ file
   cout << "Triangles loaded: " << triangles.size() << endl;

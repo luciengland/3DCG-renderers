@@ -9,6 +9,12 @@ class Triangle
 {
     public:
     Vector3 vertex1, vertex2, vertex3;
+
+    /// each triangle has own base color/reflectivity
+    /// base RBG color of triangle surface
+    Vector3 base_color = Vector3{255,255,255};
+    /// reflectivity of triangle surface
+    float reflectivity = 0.2f;
 };
 
 #endif
