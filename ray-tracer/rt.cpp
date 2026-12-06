@@ -11,8 +11,12 @@
 using namespace std;
 
 /// set width/height of output image
-const int width = 640;
-const int height = 640;
+// const int width = 640;
+// const int height = 640;
+
+/// temp size for testing
+const int width = 160;
+const int height = 160;
 
 /// array to store RGB values for every pixel
 unsigned char pixels[width * height * 3];
@@ -20,8 +24,8 @@ unsigned char pixels[width * height * 3];
 /// store all triangles from OBJ file
 vector<Triangle> triangles;
 
-/// set default background color (light green)
-Vector3 background_color = Vector3{207,222,174};
+/// set default background color
+Vector3 background_color = Vector3{0,0,0};
 
 /// find distance to closest triangle intersected by a ray
 /// returns large value if no intersection found
@@ -43,11 +47,22 @@ float trace_ray_distance(Vector3 origin, Vector3 direction)
     Vector3 surface_normal = cross_product.normalize(); /// "abc"
     /// calculate offset for triangle's plane equation (d in plane equation ax + by + cz + d = 0)
     float d_plane_offset = -surface_normal.dot(triangle.vertex1);    /// "d"
-    /// calculate distance to intersection with triangle's ray (P = origin + direction * t)
-    float t_intersection = -(surface_normal.dot(origin)+d_plane_offset) / surface_normal.dot(direction);   /// "t"
 
-    /// skip if intersection is farther away or behind origin
-    if(t_intersection > closest_t || t_intersection <= 0)
+    /// since surface_normal.dot(direction) can be 0 and can't divide by 0
+    /// calculate denominator for ray-plane intersection
+    float denominator = surface_normal.dot(direction);
+    /// skip triangle if ray parallel to its surface
+    if(std::abs(denominator) < 0.000001f)
+    {
+      continue;
+    }
+
+    /// calculate distance to intersection w/ triangle's plane
+    float t_intersection = -(surface_normal.dot(origin) + d_plane_offset) / denominator;
+
+    /// skip invalid intersections, farther intersections, or intersections behind ray
+    /// std::isfinite() checkes that intersection distance is valid/finite 
+    if (!std::isfinite(t_intersection) || t_intersection > closest_t || t_intersection <= 0)
     {
       continue;
     }
@@ -117,13 +132,31 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     Vector3 cross_product = edge2.cross(edge1);    /// "p"
     /// normalize perpendicular vector to get unit surface normal
     Vector3 surface_normal = cross_product.normalize();    /// "abc"
+
+    /// ensure surface normal faces against incoming ray
+    if (surface_normal.dot(direction) > 0.0f)
+    {
+      /// flips surface normal if pointing same way as incoming ray
+      surface_normal = surface_normal * -1.0f;
+    }
+
     /// calculate offset for triangle's plane equation (d in plane equation ax + by + cz + d = 0)
     float d_plane_offset = -surface_normal.dot(triangle.vertex1);    /// "d"
-    /// calculate distance to intersection with triangle's ray (P = origin + direction * t)
-    float t_intersection = -(surface_normal.dot(origin)+d_plane_offset) / surface_normal.dot(direction);   /// "t"
 
-    /// skip if intersection is farther away or behind origin
-    if(t_intersection > closest_t || t_intersection <= 0)
+    /// since surface_normal.dot(direction) can be 0 and can't divide by 0
+    /// calculate denominator for ray-plane intersection
+    float denominator = surface_normal.dot(direction);
+    /// skip triangle if ray parallel to its surface
+    if(std::abs(denominator) < 0.000001f)
+    {
+      continue;
+    }
+    /// calculate distance to intersection w/ triangle's plane
+    float t_intersection = -(surface_normal.dot(origin) + d_plane_offset) / denominator;
+
+    /// skip invalid intersections, farther intersections, or intersections behind ray
+    /// std::isfinite() checkes that intersection distance is valid/finite 
+    if (!std::isfinite(t_intersection) || t_intersection > closest_t || t_intersection <= 0)
     {
       continue;
     }
@@ -161,8 +194,8 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
         closest_t = t_intersection;
         /// set surface base color to white
         Vector3 base_color = Vector3{255,255,255};
-        /// define direction of incoming light and normalize it
-        Vector3 light_direction = Vector3{0.5,1,1}.normalize();
+        /// define direction from surface toward light source
+        Vector3 light_direction = Vector3{0.5,-1,1}.normalize();
         /// calculate ambient lighting 
         Vector3 ambient = base_color * 0.1;
 
@@ -171,8 +204,9 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
         /// apply diffuse lighting intensity to base color
         Vector3 diffuse = base_color * diffuse_strength;
 
+        if (false) /// temp disable shadows/testing
         /// cast shadow ray toward light source
-        if (trace_ray_distance(intersection_point + light_direction * 0.00001, light_direction) != INFINITY)
+        // if (trace_ray_distance(intersection_point + light_direction * 0.00001, light_direction) != INFINITY)
         {
           /// if another triangle blocks the light, remove diffuse light
           diffuse = Vector3{0,0,0};
@@ -180,7 +214,8 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
         /// initialize reflected color to black
         Vector3 reflection_color = Vector3{0,0,0};
 
-        if (true)    /// reflection always enabled
+        if (false) /// temp disable reflection/testing
+        // if (true)    /// reflection always enabled
         {
           /// calculate reflected ray direction (R = D - 2(N dot D)N)
           Vector3 reflection_direction = direction - surface_normal * 2 * surface_normal.dot(direction);
@@ -319,9 +354,9 @@ vector<Triangle> parse_obj(const string& path)
 void render_image()
 {
   /// define position, target view, up direction of camera
-  Vector3 cam_origin = Vector3{2, 1, 3};
-  Vector3 cam_lookat = Vector3{0, 0, 1}; 
-  Vector3 cam_up = Vector3{0, 1, 0};
+  Vector3 cam_origin = Vector3{0, -5, 1};
+  Vector3 cam_lookat = Vector3{0, 0, 1};
+  Vector3 cam_up = Vector3{0, 0, 1};
   
   /// calculate camera's orientation
   /// z-axis = | look_at - look_from |
@@ -335,6 +370,8 @@ void render_image()
   /// loop thru each row of pixels from top to bottom
   for (int y = 0; y < height; y++)
   {
+    /// print rendering progress
+    cout << "\rRendering: " << (y+1) * 100 / height << "%" << flush;
     /// loop thru each pixel in current row from left to right
     for (int x = 0; x < width; x++)
     {
@@ -365,10 +402,13 @@ void render_image()
         Vector3 normalized_ray = ray_direction.normalize();
         /// trace ray to determine pixel color
         Vector3 color = trace_ray(cam_origin, normalized_ray);
-        /// extract RGB components
-        r = color.x;
-        g = color.y; 
-        b = color.z;
+
+        /// clamp RGB components to valid color range
+        /// b/c final_color calculation can > 255
+        r = std::clamp(color.x, 0.0f, 255.0f);
+        g = std::clamp(color.y, 0.0f, 255.0f);
+        b = std::clamp(color.z, 0.0f, 255.0f);
+        
         /// store RGB values in pixel array
         pixels[pixel_index] = r;
         pixels[pixel_index + 1] = g;
@@ -381,13 +421,17 @@ void render_image()
 int main()
 {
   /// load triangles from OBJ file
-  triangles = parse_obj("ex.obj");
+  // triangles = parse_obj("ex.obj");
+  triangles = parse_obj("monkey.obj");
+
+  // print number of triangles from OBJ file
+  cout << "Triangles loaded: " << triangles.size() << endl;
 
   /// render into pixel array
   render_image();
 
   /// save completed pixel array as PNG image
-  stbi_write_png("image.png", width, height, 3, pixels, width * 3);
+  stbi_write_png("image1.png", width, height, 3, pixels, width * 3);
 
   /// program end successfully
   return 0;
