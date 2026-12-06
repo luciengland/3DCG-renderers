@@ -122,6 +122,12 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   /// initialize closest intersection distance
   float closest_t = INFINITY;
 
+  /////////////////////////////////////////////////////////////////////////////
+  /// store info about closest intersecting triangle
+  bool hit_found = false;
+  Vector3 closest_intersection_point = Vector3{0,0,0};
+  Vector3 closest_surface_normal = Vector3{0,0,0};
+
   /// check ray intersection against every triangle 
  for (const Triangle &triangle : triangles)
   {
@@ -192,50 +198,63 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
         /// intersection point is inside triangle
         /// update closest distance
         closest_t = t_intersection;
-        /// set surface base color to white
-        Vector3 base_color = Vector3{255,255,255};
-        /// define direction from surface toward light source
-        Vector3 light_direction = Vector3{0.5,-1,1}.normalize();
-        /// calculate ambient lighting 
-        Vector3 ambient = base_color * 0.1;
 
-        /// calculate diffuse lighting
-        float diffuse_strength = max(0.f, light_direction.dot(surface_normal));
-        /// apply diffuse lighting intensity to base color
-        Vector3 diffuse = base_color * diffuse_strength;
-
-        if (false) /// temp disable shadows/testing
-        /// cast shadow ray toward light source
-        // if (trace_ray_distance(intersection_point + light_direction * 0.00001, light_direction) != INFINITY)
-        {
-          /// if another triangle blocks the light, remove diffuse light
-          diffuse = Vector3{0,0,0};
-        }
-        /// initialize reflected color to black
-        Vector3 reflection_color = Vector3{0,0,0};
-
-        if (false) /// temp disable reflection/testing
-        // if (true)    /// reflection always enabled
-        {
-          /// calculate reflected ray direction (R = D - 2(N dot D)N)
-          Vector3 reflection_direction = direction - surface_normal * 2 * surface_normal.dot(direction);
-
-          /// offset reflection away from surface
-          Vector3 reflection_origin = intersection_point + reflection_direction * 0.0001f;
-
-          /// recursively trace reflected ray, reduce remaining bounces, multipy reflected color
-          reflection_color = trace_ray(reflection_origin, reflection_direction, bounces - 1) * 0.5;
-          
-          /// reduce diffuse and ambient lighting 
-          diffuse *= 0.5;
-          ambient *= 0.5;
-        }
-        /// combine ambient, diffuse, reflected colors
-        Vector3 final_color = ambient + diffuse + reflection_color;
-        /// store color
-        color = final_color;
+        /// store info about closest intersection
+        hit_found = true;
+        closest_intersection_point = intersection_point;
+        closest_surface_normal = surface_normal;
     }
   }   /// end for loop
+
+  /// return background color if ray doesn't intersect any triangle
+  if (!hit_found)
+  {
+    return background_color;
+  }
+
+  /// set surface base color to white
+  Vector3 base_color = Vector3{255,255,255};
+  /// define direction from surface toward light source
+  Vector3 light_direction = Vector3{0.5,-1,1}.normalize();
+  /// calculate ambient lighting 
+  Vector3 ambient = base_color * 0.1;
+
+  /// calculate diffuse lighting
+  float diffuse_strength = max(0.f, light_direction.dot(closest_surface_normal));
+  /// apply diffuse lighting intensity to base color
+  Vector3 diffuse = base_color * diffuse_strength;
+
+  // if (false) /// temp disable shadows/testing
+  /// cast shadow ray toward light source
+  if (trace_ray_distance(closest_intersection_point + light_direction * 0.00001, light_direction) != INFINITY)
+  {
+    /// if another triangle blocks the light, remove diffuse light
+    diffuse = Vector3{0,0,0};
+  }
+  /// initialize reflected color to black
+  Vector3 reflection_color = Vector3{0,0,0};
+
+  // if (false) /// temp disable reflection/testing
+  if (true)    /// reflection always enabled
+  {
+    /// calculate reflected ray direction (R = D - 2(N dot D)N)
+    Vector3 reflection_direction = direction - closest_surface_normal * 2 * closest_surface_normal.dot(direction);
+
+    /// offset reflection away from surface
+    Vector3 reflection_origin = closest_intersection_point + reflection_direction * 0.0001f;
+
+    /// recursively trace reflected ray, reduce remaining bounces, multipy reflected color
+    reflection_color = trace_ray(reflection_origin, reflection_direction, bounces - 1) * 0.5;
+    
+    /// reduce diffuse and ambient lighting 
+    diffuse *= 0.5;
+    ambient *= 0.5;
+  }
+  /// combine ambient, diffuse, reflected colors
+  Vector3 final_color = ambient + diffuse + reflection_color;
+  /// store color
+  color = final_color;
+
   /// return ray color
   return color;
 }
