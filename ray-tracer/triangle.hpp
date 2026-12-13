@@ -15,6 +15,10 @@ class Triangle
     Vector3 base_color = Vector3{255,255,255};
     /// reflectivity of triangle surface
     float reflectivity = 0.2f;
+    /// intensity of specular highlights
+    float specular_strength = 0.5f;
+    /// size/concentration of specular highlights
+    float specular_size = 32.0f;
 };
 
 #endif

@@ -125,6 +125,9 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   /// store surface info of closest intersecting triangle
   Vector3 closest_base_color = Vector3{255,255,255};
   float closest_reflectivity = 0.2f;
+  /// store specular info of closest intersecting triangle
+  float closest_specular_strength = 0.0f;
+  float closest_specular_size = 32.0f;
 
   /// check ray intersection against every triangle 
  for (const Triangle &triangle : triangles)
@@ -204,6 +207,9 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
         /// store surface info of closest intersecting triangle
         closest_base_color = triangle.base_color;
         closest_reflectivity = triangle.reflectivity;
+        /// get specular info of closest intersecting triangle
+        closest_specular_strength = triangle.specular_strength;
+        closest_specular_size = triangle.specular_size;
     }
   }   /// end for loop
 
@@ -227,12 +233,29 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   /// apply diffuse lighting intensity to base color
   Vector3 diffuse = base_color * diffuse_strength;
 
+  /// calculate direction from intersection point toward viewer
+  Vector3 view_direction = direction * -1.0f;
+  /// calculate direction of light reflected off surface ( R = 2(N dot L)N - L )
+  Vector3 reflected_light_direction = closest_surface_normal * 2 * closest_surface_normal.dot(light_direction) - light_direction;
+
+  
+  float specular_intensity = 0.0f;
+  /// calculate intensity of specular highlight
+  if (closest_surface_normal.dot(light_direction) > 0.0f)
+  {
+    /// phong specular lighting formula: I_s = k_s max(0, R dot V)^n
+    specular_intensity = closest_specular_strength * pow(max(0.0f, reflected_light_direction.dot(view_direction)), closest_specular_size);
+  }
+  /// calculate specular color 
+  Vector3 specular_color = Vector3{255,255,255} * specular_intensity;
+
   // if (false) /// temp disable shadows/testing
   /// cast shadow ray toward light source
   if (trace_ray_distance(closest_intersection_point + light_direction * 0.00001, light_direction) != INFINITY)
   {
-    /// if another triangle blocks the light, remove diffuse light
+    /// if light obstructed, remove diffuse/specular light
     diffuse = Vector3{0,0,0};
+    specular_color = Vector3{0,0,0};
   }
   /// initialize reflected color to black
   Vector3 reflection_color = Vector3{0,0,0};
@@ -254,9 +277,10 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     /// reduce diffuse and ambient lighting 
     diffuse *= (1.0f - reflectivity);
     ambient *= (1.0f - reflectivity);
+    specular_color *= (1.0f - reflectivity);
   }
   /// combine ambient, diffuse, reflected colors
-  Vector3 final_color = ambient + diffuse + reflection_color;
+  Vector3 final_color = ambient + diffuse + specular_color + reflection_color;
   /// store color
   color = final_color;
 
@@ -265,7 +289,8 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
 }
 
 /// load obj file and return triangles w/ surface info
-vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,255,255}, float reflectivity = 0.2f)
+vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,255,255}, 
+                  float reflectivity = 0.2f, float specular_strength = 0.5f, float specular_size = 32.0f)
 {
   /// store loaded triangles
   vector<Triangle> loaded_triangles;
@@ -365,7 +390,7 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
         Vector3 v2 = vertices[face_vertex_indices[j]];
         Vector3 v3 = vertices[face_vertex_indices[j + 1]];
         /// create triangle with vertices and surface info
-        Triangle triangle = Triangle{v1, v2, v3, base_color, reflectivity};
+        Triangle triangle = Triangle{v1, v2, v3, base_color, reflectivity, specular_strength, specular_size};
         /// add triangle to triangle vector
         loaded_triangles.push_back(triangle);
       }
@@ -376,10 +401,12 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
 
 
 /// load OBJ and add triangles to scene 
-void add_object(const string& path, Vector3 base_color = Vector3{255,255,255}, float reflectivity = 0.2f, Vector3 position = Vector3{0,0,0})
+void add_object(const string& path, Vector3 base_color = Vector3{255,255,255}, 
+  float reflectivity = 0.2f, Vector3 position = Vector3{0,0,0}, 
+  float specular_strength = 0.5f, float specular_size = 32.0f)
 {
   /// load triangles from OBJ w/ surface info
-  vector<Triangle> object_triangles = parse_obj(path, base_color, reflectivity);
+  vector<Triangle> object_triangles = parse_obj(path, base_color, reflectivity, specular_strength, specular_size);
 
   /// translate triangle vertices by position offset
   for (Triangle &triangle : object_triangles)
@@ -489,9 +516,9 @@ int main()
   // triangles = parse_obj("monkey.obj", Vector3{50,120,255}, 0.2f);
 
   /// load blue monkey on left
-  add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0});
+  add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
   /// load red rectangle on right
-  add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,-0.24f});
+  add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,-0.24f}, 0.1f, 8.0f);
 
   add_ground_plane();
 
