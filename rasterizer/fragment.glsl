@@ -8,9 +8,14 @@ in vec3 normal;
 /// output final fragment color
 out vec4 FragColor;
 
+uniform sampler2D texture0;
+
 void main()
 {
    /// calculate fragment color using x and y position
-   FragColor = vec4((pos.x + 1)/2 , (pos.y + 1)/2, 0.0f, 1.0f);
+   // FragColor = vec4((pos.x + 1)/2 , (pos.y + 1)/2, 0.0f, 1.0f);
+   FragColor = texture(texture0, uv);
+   if (FragColor.w <= 0.1)
+      discard;
 }
 

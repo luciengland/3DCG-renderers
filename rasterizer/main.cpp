@@ -7,12 +7,22 @@
 #include "file_util.h"
 #include "triangleVertices.h"
 #include "roomVertices.h"
+#include "screenVertices.h"
+
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
+
+#include "load_texture.h"
 
 using namespace std;
 
 /// load vertex and fragment shader code from GLSL files
 const char *vertexShaderSource = load_file("vertex.glsl");
 const char *fragmentShaderSource = load_file("fragment.glsl");
+
+const char *passthruVertexShaderSource = load_file("passthruVertex.glsl");
+const char *backgroundfragmentShaderSource = load_file("backgroundFragment.glsl");
+const char *foregroundfragmentShaderSource = load_file("foregroundFragment.glsl");
 
 /// update OpenGL viewport dimensions when called w/ new framebuffer size
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
@@ -58,6 +68,12 @@ int main()
 
     /// compile and link vertex and fragment shaders
     unsigned int shaderProgramTriangle = compileShaderProgram(vertexShaderSource, fragmentShaderSource);
+    unsigned int backgroundShaderProgram = compileShaderProgram(passthruVertexShaderSource, backgroundfragmentShaderSource);
+    unsigned int foregroundShaderProgram = compileShaderProgram(passthruVertexShaderSource, foregroundfragmentShaderSource);
+
+    unsigned int crateTextureID = load_texture("./images/crate.png");
+    unsigned int plantTextureID = load_texture("./images/potted_plant_64x64_claude.png");
+    unsigned int handTextureID = load_texture("./images/hand_empty_64x64_claude.png");
 
     /// first object 
     /// create vertex array and buffer for triangle geometry
@@ -84,7 +100,7 @@ int main()
     glGenVertexArrays(1, &VAO_Triangle_room);
     glGenBuffers(1, &VBO_Triangle_room);
     /// upload room vertex data to buffer
-    glBindBuffer(GL_ARRAY_BUFFER, VBO_Triangle);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO_Triangle_room);
     glBufferData(GL_ARRAY_BUFFER, sizeof(roomVertices), roomVertices, GL_STATIC_DRAW);
     glBindVertexArray(VAO_Triangle_room);
     /// configure vertex position attribute (x, y, z)
@@ -96,6 +112,21 @@ int main()
     /// configure surface normal attribute (x, y, z)
     glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
+
+    /// screen object
+    /// create vertex array and buffer for room geometry
+    unsigned int VAO_Triangle_screen, VBO_Triangle_screen;
+    glGenVertexArrays(1, &VAO_Triangle_screen);
+    glGenBuffers(1, &VBO_Triangle_screen);
+    /// upload room vertex data to buffer
+    glBindBuffer(GL_ARRAY_BUFFER, VBO_Triangle_screen);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(screenVertices), screenVertices, GL_STATIC_DRAW);
+    glBindVertexArray(VAO_Triangle_screen);
+    /// configure texture position attribute (u, v)
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void *)(0 * sizeof(float)));
+    glEnableVertexAttribArray(0);
+
+    
     /// get shader uniform locations for transformation matrices
     int modelToWorldPointer = glGetUniformLocation(shaderProgramTriangle, "modelToWorld");
     int worldToCameraPointer = glGetUniformLocation(shaderProgramTriangle, "worldToCamera");
@@ -173,7 +204,7 @@ int main()
     float camera_x = 0;
     float camera_z = 0;
     /// camera movement speed
-    float speed = 0.05f;
+    float speed = 3.f;
     /// horizontal camera rotation
     float rotation = 0;
     /// track previous mouse position and window hover state
@@ -181,9 +212,18 @@ int main()
     double mouse_y = 0;
     bool last_hover = false;
 
+    /// last time program 
+    double lastTime = glfwGetTime();
+
+    /// cursor disappear
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+
     /// main rendering loop runs until window is closed
     while (!glfwWindowShouldClose(window))
     {
+        double now = glfwGetTime();
+        float deltaTime = now - lastTime;
+        lastTime = now;
         /// check if mouse cursor inside window
         if (glfwGetWindowAttrib(window, GLFW_HOVERED))
         {
@@ -199,7 +239,7 @@ int main()
                 double delta_x = x - mouse_x;
                 double delta_y = y - mouse_y;
 
-                rotation += delta_x * 0.01f;
+                rotation -= delta_x * 6.0f * deltaTime;
             }
 
             else 
@@ -229,29 +269,33 @@ int main()
         camera_forward_x = -s;
         camera_forward_z = -c;
 
+        if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+        {
+            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        }
         /// move camera left when press A
         if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
         {
-            camera_x -= camera_right_x * speed;
-            camera_z -= camera_right_z * speed;
+            camera_x -= camera_right_x * speed * deltaTime;
+            camera_z -= camera_right_z * speed * deltaTime;
         }
         /// move camera right when press D
         if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
         {
-            camera_x += camera_right_x * speed;
-            camera_z += camera_right_z * speed;
+            camera_x += camera_right_x * speed * deltaTime;
+            camera_z += camera_right_z * speed * deltaTime;
         }
         /// move camera forward when press W
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
         {
-            camera_x += camera_forward_x * speed;
-            camera_z += camera_forward_z * speed;
+            camera_x += camera_forward_x * speed * deltaTime;
+            camera_z += camera_forward_z * speed * deltaTime;
         }
         /// move camera backward when press S
         if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
         {
-            camera_x -= camera_forward_x * speed;
-            camera_z -= camera_forward_z * speed;
+            camera_x -= camera_forward_x * speed * deltaTime;
+            camera_z -= camera_forward_z * speed * deltaTime;
         }
 
         /// update camera position in view matrix
@@ -269,8 +313,34 @@ int main()
         glClearColor(0.f, 0.f, 0.f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+        /// draw background
+        glDisable(GL_DEPTH_TEST);
+        glUseProgram(backgroundShaderProgram);
+        glBindVertexArray(VAO_Triangle_screen);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glEnable(GL_DEPTH_TEST);
+
+        glClear(GL_DEPTH_BUFFER_BIT);
+
         /// render first object using triangle geometry
         glUseProgram(shaderProgramTriangle);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, plantTextureID);
+
+        float billboard_x = modelToWorld[3];
+        float billboard_z = modelToWorld[11];
+
+        float offset_x = billboard_x - camera_x;
+        float offset_z = billboard_z - camera_z;
+
+        float angle = atan2(offset_z, offset_x);
+        angle += 3.141/2;
+
+        modelToWorld[0] = cos(angle);
+        modelToWorld[2] = -sin(angle);
+        modelToWorld[8] = sin(angle);
+        modelToWorld[10] = cos(angle);
 
         /// send transformation matrices to shader
         glUniformMatrix4fv(modelToWorldPointer, 1, GL_TRUE, modelToWorld);
@@ -282,8 +352,12 @@ int main()
         glBindVertexArray(VAO_Triangle);
         glDrawArrays(GL_TRIANGLES, 0, 6);  /// number of triangles * 2 
         
-        /// render first object using room transformation matrix
+
+        /// render second object using room transformation matrix
         glUseProgram(shaderProgramTriangle);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, crateTextureID);
 
         /// send room and camera transformation matrices to shader
         glUniformMatrix4fv(modelToWorldPointer, 1, GL_TRUE, modelToWorld_room);
@@ -292,8 +366,19 @@ int main()
         glUniformMatrix4fv(toClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
 
         /// bind vertex array and draw 24 vertices
-        glBindVertexArray(VAO_Triangle);
+        glBindVertexArray(VAO_Triangle_room);
         glDrawArrays(GL_TRIANGLES, 0, 24);
+
+        /// draw foreground
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glDisable(GL_DEPTH_TEST);
+        glUseProgram(foregroundShaderProgram);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, handTextureID);
+
+        glBindVertexArray(VAO_Triangle_screen);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glEnable(GL_DEPTH_TEST);
 
         /// display rendered frame and process window events
         glfwSwapBuffers(window);
