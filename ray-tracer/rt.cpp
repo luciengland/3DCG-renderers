@@ -393,12 +393,31 @@ void add_object(const string& path, Vector3 base_color = Vector3{255,255,255}, f
   triangles.insert(triangles.end(), object_triangles.begin(), object_triangles.end());
 } /// end add_object()
 
+/// add ground plane to scene
+void add_ground_plane()
+{
+  /// 4 vertices of ground plane
+  Vector3 v1 = Vector3{-6,-6,0};
+  Vector3 v2 = Vector3{6,-6,0};
+  Vector3 v3 = Vector3{6,6,0};
+  Vector3 v4 = Vector3{-6,6,0};
+
+  /// surface info for ground plane
+  Vector3 base_color = Vector3{180,180,180};
+  float reflectivity = 0.4f;
+
+  Triangle triangle1 = Triangle{v1, v2, v3, base_color, reflectivity};
+  Triangle triangle2 = Triangle{v1, v3, v4, base_color, reflectivity};
+
+  triangles.push_back(triangle1);
+  triangles.push_back(triangle2);
+}
 
 /// cast camera rays and store rendered colors in pixel array
 void render_image()
 {
   /// define position, target view, up direction of camera
-  Vector3 cam_origin = Vector3{0, -9, 1};
+  Vector3 cam_origin = Vector3{0, -9, 3};
   Vector3 cam_lookat = Vector3{0, 0, 1};
   Vector3 cam_up = Vector3{0, 0, 1};
   
@@ -472,7 +491,9 @@ int main()
   /// load blue monkey on left
   add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0});
   /// load red rectangle on right
-  add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,0});
+  add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,-0.24f});
+
+  add_ground_plane();
 
   // print number of triangles from OBJ file
   cout << "Triangles loaded: " << triangles.size() << endl;
