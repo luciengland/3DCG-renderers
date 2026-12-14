@@ -19,6 +19,14 @@ class Triangle
     float specular_strength = 0.5f;
     /// size/concentration of specular highlights
     float specular_size = 32.0f;
+
+    /// normal vectors at each vertex
+    Vector3 normal1 = Vector3{0,0,0};
+    Vector3 normal2 = Vector3{0,0,0};
+    Vector3 normal3 = Vector3{0,0,0};
+
+    /// whether triangle has vertex normals
+    bool has_vertex_normals = false;
 };
 
 #endif

@@ -39,6 +39,11 @@ float trace_ray_distance(Vector3 origin, Vector3 direction)
     Vector3 edge2 = triangle.vertex3 - triangle.vertex2;
     /// calculate cross product of edges to get perpendicular vector
     Vector3 cross_product = edge2.cross(edge1);   /// "p"
+    /// skip degenerate triangles w/ near-zero area
+    if (cross_product.length() < 0.000001f)
+    {
+      continue;
+    }
     /// normalize perpendicular vector to get unit surface normal
     Vector3 surface_normal = cross_product.normalize(); /// "abc"
     /// calculate offset for triangle's plane equation (d in plane equation ax + by + cz + d = 0)
@@ -122,6 +127,8 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   bool hit_found = false;
   Vector3 closest_intersection_point = Vector3{0,0,0};
   Vector3 closest_surface_normal = Vector3{0,0,0};
+  /// store shading normal of closest intersecting triangle
+  Vector3 closest_shading_normal = Vector3{0,0,0};
   /// store surface info of closest intersecting triangle
   Vector3 closest_base_color = Vector3{255,255,255};
   float closest_reflectivity = 0.2f;
@@ -137,6 +144,11 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     Vector3 edge2 = triangle.vertex3 - triangle.vertex2;
     /// calculate cross product of edges to get perpendicular vector
     Vector3 cross_product = edge2.cross(edge1);    /// "p"
+    /// skip degenerate triangles w/ near-0 area
+    if (cross_product.length() < 0.000001f)
+    {
+      continue;
+    }
     /// normalize perpendicular vector to get unit surface normal
     Vector3 surface_normal = cross_product.normalize();    /// "abc"
 
@@ -204,6 +216,30 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
         hit_found = true;
         closest_intersection_point = intersection_point;
         closest_surface_normal = surface_normal;
+        /// geo normal as default shading normal
+        closest_shading_normal = surface_normal;
+
+        /// interpolate vertex normals if available
+        if (triangle.has_vertex_normals)
+        {
+          /// N = w_1 * N_1 + w_2 * N_2 + w_3 * N_3
+          Vector3 interpolated_normal = triangle.normal1 * weight_one + 
+                  triangle.normal2 * weight_two + triangle.normal3 * weight_three;
+          /// ensure interpolated normal has valid magnitude
+          if (interpolated_normal.length() > 0.000001f)
+          {
+            /// normalize interpolated normal
+            interpolated_normal = interpolated_normal.normalize();
+          }
+          /// ensure interpolated normal faces same as surface normal
+          if (interpolated_normal.dot(surface_normal) < 0.0f)
+          {
+            interpolated_normal = interpolated_normal * -1.0f;
+          }
+          /// store interpolated normal for shading
+          closest_shading_normal = interpolated_normal;
+        }
+
         /// store surface info of closest intersecting triangle
         closest_base_color = triangle.base_color;
         closest_reflectivity = triangle.reflectivity;
@@ -229,19 +265,19 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   Vector3 ambient = base_color * 0.1;
 
   /// calculate diffuse lighting
-  float diffuse_strength = max(0.f, light_direction.dot(closest_surface_normal));
+  float diffuse_strength = max(0.f, light_direction.dot(closest_shading_normal));
   /// apply diffuse lighting intensity to base color
   Vector3 diffuse = base_color * diffuse_strength;
 
   /// calculate direction from intersection point toward viewer
   Vector3 view_direction = direction * -1.0f;
   /// calculate direction of light reflected off surface ( R = 2(N dot L)N - L )
-  Vector3 reflected_light_direction = closest_surface_normal * 2 * closest_surface_normal.dot(light_direction) - light_direction;
+  Vector3 reflected_light_direction = closest_shading_normal * 2 * closest_shading_normal.dot(light_direction) - light_direction;
 
   
   float specular_intensity = 0.0f;
   /// calculate intensity of specular highlight
-  if (closest_surface_normal.dot(light_direction) > 0.0f)
+  if (closest_shading_normal.dot(light_direction) > 0.0f)
   {
     /// phong specular lighting formula: I_s = k_s max(0, R dot V)^n
     specular_intensity = closest_specular_strength * pow(max(0.0f, reflected_light_direction.dot(view_direction)), closest_specular_size);
@@ -374,8 +410,20 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
         vector<string> face_values = split(record[j], '/');
         /// convert indices to integer (- 1 bc OBJ file indices start 1 & vector indicies start 0)
         int vertex_index = stoi(face_values[0]) - 1;
-        int texture_index = stoi(face_values[1]) - 1;
-        int normal_index = stoi(face_values[2]) - 1;
+        /// initialize optional indices
+        int texture_index = -1;
+        int normal_index = -1;
+        /// get texture index if there is one
+        if (face_values.size() > 1 && !face_values[1].empty())
+        {
+          texture_index = stoi(face_values[1]) -1;
+        }
+        /// get normal index if there is one
+        if (face_values.size() > 2 && !face_values[2].empty())
+        {
+          normal_index = stoi(face_values[2]) -1;
+        }
+
         /// add index to corresponding face vector
         face_vertex_indices.push_back(vertex_index);
         face_texture_indices.push_back(texture_index);
@@ -391,6 +439,24 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
         Vector3 v3 = vertices[face_vertex_indices[j + 1]];
         /// create triangle with vertices and surface info
         Triangle triangle = Triangle{v1, v2, v3, base_color, reflectivity, specular_strength, specular_size};
+        
+        /// get normal indices for each vertex
+        int n1 = face_normal_indices[0];
+        int n2 = face_normal_indices[j];
+        int n3 = face_normal_indices[j + 1];
+
+        /// check all normal indices valid
+        if (n1 >= 0 && n1 < vertex_normals.size() &&
+            n2 >= 0 && n2 < vertex_normals.size() &&
+            n3 >= 0 && n3 < vertex_normals.size())
+          {
+            /// assign vertex normals to triangle
+            triangle.normal1 = vertex_normals[n1];
+            triangle.normal2 = vertex_normals[n2];
+            triangle.normal3 = vertex_normals[n3];
+          }
+        /// idicate triangle has vertex normals
+        triangle.has_vertex_normals = true;
         /// add triangle to triangle vector
         loaded_triangles.push_back(triangle);
       }
@@ -516,7 +582,8 @@ int main()
   // triangles = parse_obj("monkey.obj", Vector3{50,120,255}, 0.2f);
 
   /// load blue monkey on left
-  add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
+  // add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
+  add_object("smooth_monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
   /// load red rectangle on right
   add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,-0.24f}, 0.1f, 8.0f);
 
