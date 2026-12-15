@@ -234,7 +234,7 @@ int main()
     {
         (nearPlane / right), 0, 0, 0, //
         0, (nearPlane / top), 0, 0, //
-        0, 0, -2 / (farPlane - nearPlane), -(farPlane + nearPlane) / (farPlane - nearPlane), ///
+        0, 0, 2 / (farPlane - nearPlane), (farPlane + nearPlane) / (farPlane - nearPlane), ///
         0, 0, 0, 1, // 
     };
 

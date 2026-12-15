@@ -108,9 +108,9 @@ vector<float> load_obj(const char* path)
                 vertices.push_back(uvs[u_index * 2 + 1]);
 
                 /// store vertex normal in final vertex
-                vertices.push_back(normals[p_index * 3]);
-                vertices.push_back(normals[p_index * 3 + 1]);
-                vertices.push_back(normals[p_index * 3 + 2]);
+                vertices.push_back(normals[n_index * 3]);
+                vertices.push_back(normals[n_index * 3 + 1]);
+                vertices.push_back(normals[n_index * 3 + 2]);
             }
         }
     }
