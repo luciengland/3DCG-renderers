@@ -21,6 +21,10 @@ using namespace std;
 const char *vertexShaderSource = load_file("vertex.glsl");
 const char *fragmentShaderSource = load_file("fragment.glsl");
 
+/// load vertex and fragment shader code for OBJ models
+const char *modelVertexShaderSource = load_file("modelVertex.glsl");
+const char *modelFragmentShaderSource = load_file("modelFragment.glsl");
+
 const char *passthruVertexShaderSource = load_file("passthruVertex.glsl");
 const char *backgroundfragmentShaderSource = load_file("backgroundFragment.glsl");
 const char *foregroundfragmentShaderSource = load_file("foregroundFragment.glsl");
@@ -74,6 +78,7 @@ int main()
     unsigned int shaderProgramTriangle = compileShaderProgram(vertexShaderSource, fragmentShaderSource);
     unsigned int backgroundShaderProgram = compileShaderProgram(passthruVertexShaderSource, backgroundfragmentShaderSource);
     unsigned int foregroundShaderProgram = compileShaderProgram(passthruVertexShaderSource, foregroundfragmentShaderSource);
+    unsigned int modelShaderProgram = compileShaderProgram(modelVertexShaderSource, modelFragmentShaderSource);
 
     unsigned int crateTextureID = load_texture("./images/crate.png");
     unsigned int plantTextureID = load_texture("./images/potted_plant_64x64_claude.png");
@@ -130,12 +135,40 @@ int main()
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void *)(0 * sizeof(float)));
     glEnableVertexAttribArray(0);
 
+    /// create vertex array and buffer for duck model
+    unsigned int VAO_duck, VBO_duck;
+    glGenVertexArrays(1, &VAO_duck);
+    glGenBuffers(1, &VBO_duck);
+    /// upload duck data to buffer
+    glBindVertexArray(VAO_duck);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO_duck);
+    glBufferData(GL_ARRAY_BUFFER, duckVertices.size() * sizeof(float), duckVertices.data(), GL_STATIC_DRAW);
+    /// configure vertex position attribute
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    /// configure texture coordinate attribute
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    /// configure vertex normal attribute
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    /// unbind vertex array/buffer to prevent accidental mod
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
     
     /// get shader uniform locations for transformation matrices
     int modelToWorldPointer = glGetUniformLocation(shaderProgramTriangle, "modelToWorld");
     int worldToCameraPointer = glGetUniformLocation(shaderProgramTriangle, "worldToCamera");
     int projectionPointer = glGetUniformLocation(shaderProgramTriangle, "projection");
     int toClippingSpacePointer = glGetUniformLocation(shaderProgramTriangle, "toClippingSpace");
+    /// get model shader uniform locations for transformation matrices
+    int modelModelToWorldPointer = glGetUniformLocation(modelShaderProgram, "modelToWorld");
+    int modelWorldToCameraPointer = glGetUniformLocation(modelShaderProgram, "worldToCamera");
+    int modelProjectionPointer = glGetUniformLocation(modelShaderProgram, "projection");
+    int modelToClippingSpacePointer = glGetUniformLocation(modelShaderProgram, "toClippingSpace");
+    /// get model shader uniform location for model color
+    int modelColorPointer = glGetUniformLocation(modelShaderProgram, "modelColor");
 
     /// define near and far clipping planes for camera
     float nearPlane = 0.1f;
@@ -165,6 +198,16 @@ int main()
         30, 0, 0, 0, //
         0, 1, 0, 0, //
         0, 0, 30, 0, //
+        0, 0, 0, 1, // 
+    };
+
+    /// scale/move duck model
+    float modelToWorld_duck[] = 
+    /// rotate -90 degrees x-axis and position
+    {
+        1, 0, 0, 0, //
+        0, 0, 1, 0, //
+        0, -1, 0, -5, //
         0, 0, 0, 1, // 
     };
 
@@ -359,19 +402,29 @@ int main()
 
         /// render second object using room transformation matrix
         glUseProgram(shaderProgramTriangle);
-
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, crateTextureID);
-
         /// send room and camera transformation matrices to shader
         glUniformMatrix4fv(modelToWorldPointer, 1, GL_TRUE, modelToWorld_room);
         glUniformMatrix4fv(worldToCameraPointer, 1, GL_TRUE, worldToCamera);
         glUniformMatrix4fv(projectionPointer, 1, GL_TRUE, projection);
         glUniformMatrix4fv(toClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
-
         /// bind vertex array and draw 24 vertices
         glBindVertexArray(VAO_Triangle_room);
         glDrawArrays(GL_TRIANGLES, 0, 24);
+
+        /// render duck model using model shader prog
+        glUseProgram(modelShaderProgram);
+        /// set model color to yellow
+        glUniform3f(modelColorPointer, 1.0f, 0.85f, 0.1f);
+        /// send duck and camera transformation matrices to model shader
+        glUniformMatrix4fv(modelModelToWorldPointer, 1, GL_TRUE, modelToWorld_duck);
+        glUniformMatrix4fv(modelWorldToCameraPointer, 1, GL_TRUE, worldToCamera);
+        glUniformMatrix4fv(modelProjectionPointer, 1, GL_TRUE, projection);
+        glUniformMatrix4fv(modelToClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
+        /// bind duck vertex array and draw model
+        glBindVertexArray(VAO_duck);
+        glDrawArrays(GL_TRIANGLES, 0, duckVertices.size() / 8);
 
         /// draw foreground
         glClear(GL_DEPTH_BUFFER_BIT);
@@ -393,6 +446,9 @@ int main()
     glDeleteVertexArrays(1, &VAO_Triangle);
     glDeleteBuffers(1, &VBO_Triangle);
     glDeleteProgram(shaderProgramTriangle);
+    glDeleteVertexArrays(1, &VAO_duck);
+    glDeleteBuffers(1, &VBO_duck);
+    glDeleteProgram(modelShaderProgram);
 
     /// terminate GLFW and exit program
     glfwTerminate();
