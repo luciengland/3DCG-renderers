@@ -13,6 +13,7 @@
 #include "stb_image.h"
 
 #include "load_texture.h"
+#include "load_obj.h"
 
 using namespace std;
 
@@ -32,6 +33,9 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
 int main()
 {
+    /// load vertex data from OBJ
+    vector<float> duckVertices = load_obj("models/duck.obj");
+
     /// initialize GLFW framework
     if (!glfwInit())
     {
