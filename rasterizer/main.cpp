@@ -26,8 +26,10 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
 int main()
 {
-    /// load vertex data from OBJ
+    /// load vertex data from OBJ models
     vector<float> duckVertices = load_obj("models/duck.obj");
+    vector<float> monkeyVertices = load_obj("models/monkey.obj");
+
     /// initialize GLFW framework
     if (!glfwInit())
     {
@@ -97,6 +99,27 @@ int main()
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
+    /// create monkey model vertex array and buffer
+    unsigned int VAO_monkey, VBO_monkey;
+    glGenVertexArrays(1, &VAO_monkey);
+    glGenBuffers(1, &VBO_monkey);
+    /// upload monkey data to buffer
+    glBindVertexArray(VAO_monkey);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO_monkey);
+    glBufferData(GL_ARRAY_BUFFER, monkeyVertices.size() * sizeof(float), monkeyVertices.data(), GL_STATIC_DRAW);
+    /// configure vertex position attribute
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    /// configure texture coordinate attribute
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    /// configure vertex normal attribute
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    /// unbind vertex array/buffer to prevent accidental mod
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
     /// create floor geometry vertex array and buffer
     unsigned int VAO_floor, VBO_floor;
     glGenVertexArrays(1, &VAO_floor);
@@ -142,9 +165,19 @@ int main()
     float modelToWorld_duck[] = 
     /// rotate around x and y
     {
-        0, -0.5f, 0, 0, //
+        0, -0.5f, 0, -1.0f, //
         0, 0, 0.5f, -1.09f, //
         0.5f, 0, 0, -5.0f, //
+        0, 0, 0, 1, // 
+    };
+
+    /// scale/move monkey model
+    float modelToWorld_monkey[] = 
+    /// rotate around x and y
+    {
+        0.5f, 0, 0, 1.0f, //
+        0, 0, 0.5f, -1.01f, //
+        0, -0.5f, 0, -5.0f, //
         0, 0, 0, 1, // 
     };
 
@@ -320,16 +353,21 @@ int main()
         glBindVertexArray(VAO_floor);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
-        /// set model color to yellow
+        /// set duck model color to yellow
         glUniform3f(modelColorPointer, 1.0f, 0.85f, 0.1f);
         /// send duck and camera transformation matrices to model shader
         glUniformMatrix4fv(modelModelToWorldPointer, 1, GL_TRUE, modelToWorld_duck);
-        glUniformMatrix4fv(modelWorldToCameraPointer, 1, GL_TRUE, worldToCamera);
-        glUniformMatrix4fv(modelProjectionPointer, 1, GL_TRUE, projection);
-        glUniformMatrix4fv(modelToClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
         /// bind duck vertex array and draw model
         glBindVertexArray(VAO_duck);
         glDrawArrays(GL_TRIANGLES, 0, duckVertices.size() / 8);
+
+        /// set monkey model to purple
+        glUniform3f(modelColorPointer, 0.6f, 0.3f, 0.8f);
+        /// send monkey transformation matrix to model shader
+        glUniformMatrix4fv(modelModelToWorldPointer, 1, GL_TRUE, modelToWorld_monkey);
+        /// bind monkey vertex array and draw model
+        glBindVertexArray(VAO_monkey);
+        glDrawArrays(GL_TRIANGLES, 0, monkeyVertices.size() / 8);
 
         /// display rendered frame and process window events
         glfwSwapBuffers(window);
@@ -341,6 +379,8 @@ int main()
     glDeleteBuffers(1, &VBO_Triangle_screen);
     glDeleteVertexArrays(1, &VAO_duck);
     glDeleteBuffers(1, &VBO_duck);
+    glDeleteVertexArrays(1, &VAO_monkey);
+    glDeleteBuffers(1, &VBO_monkey);
     glDeleteVertexArrays(1, &VAO_floor);
     glDeleteBuffers(1, &VBO_floor);
     glDeleteProgram(backgroundShaderProgram);
