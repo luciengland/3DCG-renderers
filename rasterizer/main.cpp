@@ -183,7 +183,6 @@ int main()
 
     /// define identity transformation matrix for floor
     float modelToWorld_floor[] = 
-    /// rotate around x and y
     {
         1, 0, 0, 0, //
         0, 1, 0, 0, //
@@ -232,6 +231,11 @@ int main()
     float camera_z = 0;
     /// camera movement speed
     float speed = 3.f;
+
+    /// duck rotation angle and speed
+    float duck_rotation = 0.0f;
+    float duck_rotation_speed = 1.0f;
+
     /// horizontal camera rotation
     float rotation = 0;
     /// track previous mouse position and window hover state
@@ -262,7 +266,7 @@ int main()
                 /// rotation
                 double delta_x = x - mouse_x;
 
-                rotation -= delta_x * 6.0f * deltaTime;
+                rotation -= delta_x * 1.0f * deltaTime;
             }
             else 
             {
@@ -317,6 +321,17 @@ int main()
             camera_z -= camera_forward_z * speed * deltaTime;
         }
 
+        /// update duck rotation angle based on time 
+        duck_rotation += duck_rotation_speed * deltaTime;
+
+        float duck_c = cos(duck_rotation);
+        float duck_s = sin(duck_rotation);
+        /// rotate duck around y
+        modelToWorld_duck[0] = 0.5f * duck_s;
+        modelToWorld_duck[1] = -0.5f * duck_c;
+        modelToWorld_duck[8] = 0.5f * duck_c;
+        modelToWorld_duck[9] = 0.5f * duck_s;
+        
         /// update camera position in view matrix
         worldToCamera[3] = -(c * camera_x - s * camera_z);
         worldToCamera[11] = -(s * camera_x + c * camera_z);
@@ -336,12 +351,10 @@ int main()
         glDrawArrays(GL_TRIANGLES, 0, 6);
         glEnable(GL_DEPTH_TEST);
 
-        glClear(GL_DEPTH_BUFFER_BIT);
-
         /// render floor model using model shader prog
         glUseProgram(modelShaderProgram);
-        /// set floor color to green
-        glUniform3f(modelColorPointer, 0.35f, 0.5f, 0.25f);
+        /// set floor color to dark gray
+        glUniform3f(modelColorPointer, 0.14f, 0.14f, 0.14f);
         /// send camera position to model shader
         glUniform3f(cameraPositionPointer, camera_x, 0.0f, camera_z);
         /// send floor and camera transformation matrices to model shader
@@ -361,8 +374,13 @@ int main()
         glBindVertexArray(VAO_duck);
         glDrawArrays(GL_TRIANGLES, 0, duckVertices.size() / 8);
 
-        /// set monkey model to purple
-        glUniform3f(modelColorPointer, 0.6f, 0.3f, 0.8f);
+
+        /// calculate changing RGD color based on time
+        float red = 0.5f + 0.5f * sin(now);
+        float green = 0.5f + 0.5f * sin(now + 2.094f);
+        float blue = 0.5f + 0.5f * sin(now + 4.189f);
+        /// send changing monkey color to model shader
+        glUniform3f(modelColorPointer, red, green, blue);
         /// send monkey transformation matrix to model shader
         glUniformMatrix4fv(modelModelToWorldPointer, 1, GL_TRUE, modelToWorld_monkey);
         /// bind monkey vertex array and draw model

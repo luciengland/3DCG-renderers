@@ -9,5 +9,5 @@ void main()
     /// calculate sky gradient
     float skyGradient = clamp(uv.y * 0.5f + 0.5f, 0.5f, 1.0f);
     /// set background color
-    FragColor = vec4(vec3(.0f, .8f, 1.0f) * skyGradient, 1.0f);
+    FragColor = vec4(vec3(0.18f, 0.21f, 0.3f) * skyGradient, 1.0f);
 }
