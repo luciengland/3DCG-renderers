@@ -32,7 +32,7 @@ float Vector3::dot(const Vector3 &rhs)
     return x * rhs.x + y * rhs.y + z * rhs.z;   
 }
 /// calculate cross product, returning perpendicular vector
-Vector3 Vector3::cross(const Vector3 &rhs)
+Vector3 Vector3::cross(const Vector3 &rhs) const
 {
     return Vector3{
         y * rhs.z - z * rhs.y,

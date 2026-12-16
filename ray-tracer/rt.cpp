@@ -11,8 +11,8 @@
 using namespace std;
 
 /// set width/height of output image
-const int width = 640;
-const int height = 640;
+const int width = 160;
+const int height = 160;
 
 /// array to store RGB values for every pixel
 unsigned char pixels[width * height * 3];
@@ -34,18 +34,16 @@ float trace_ray_distance(Vector3 origin, Vector3 direction)
   /// check ray against every triangle in scene
   for (const Triangle &triangle : triangles)
   {
-    /// calculate two edge vectors of triangle
-    Vector3 edge1 = triangle.vertex1 - triangle.vertex2;
-    Vector3 edge2 = triangle.vertex3 - triangle.vertex2;
-    /// calculate cross product of edges to get perpendicular vector
-    Vector3 cross_product = edge2.cross(edge1);   /// "p"
-    /// skip degenerate triangles w/ near-zero area
-    if (cross_product.length() < 0.000001f)
+
+
+    /// skip degenerate triangles
+    if (triangle.is_degenerate)
     {
       continue;
     }
-    /// normalize perpendicular vector to get unit surface normal
-    Vector3 surface_normal = cross_product.normalize(); /// "abc"
+    /// get surface normal
+    Vector3 surface_normal = triangle.surface_normal;    /// "abc"
+  
     /// calculate offset for triangle's plane equation (d in plane equation ax + by + cz + d = 0)
     float d_plane_offset = -surface_normal.dot(triangle.vertex1);    /// "d"
 
@@ -77,7 +75,7 @@ float trace_ray_distance(Vector3 origin, Vector3 direction)
     Vector3 point_to_v2 = intersection_point - triangle.vertex2;
     Vector3 point_to_v3 = intersection_point - triangle.vertex3;
     /// calculate total area of original triangle
-    float total_triangle_area = cross_product.length() / 2;
+    float total_triangle_area = triangle.total_area;
     /// calculate areas of 3 smaller triangles formed by intersection point/original vertices
     float area_one = point_to_v2.cross(point_to_v3).length()/2;
     float area_two = point_to_v3.cross(point_to_v1).length()/2;
@@ -139,18 +137,13 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   /// check ray intersection against every triangle 
  for (const Triangle &triangle : triangles)
   {
-    /// calculate two edge vectors of triangle
-    Vector3 edge1 = triangle.vertex1 - triangle.vertex2;
-    Vector3 edge2 = triangle.vertex3 - triangle.vertex2;
-    /// calculate cross product of edges to get perpendicular vector
-    Vector3 cross_product = edge2.cross(edge1);    /// "p"
-    /// skip degenerate triangles w/ near-0 area
-    if (cross_product.length() < 0.000001f)
+    /// skip degenerate triangles
+    if (triangle.is_degenerate)
     {
       continue;
     }
     /// normalize perpendicular vector to get unit surface normal
-    Vector3 surface_normal = cross_product.normalize();    /// "abc"
+    Vector3 surface_normal = triangle.surface_normal;    /// "abc"
 
     /// ensure surface normal faces against incoming ray
     if (surface_normal.dot(direction) > 0.0f)
@@ -189,7 +182,7 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     Vector3 point_to_v2 = intersection_point - triangle.vertex2;
     Vector3 point_to_v3 = intersection_point - triangle.vertex3;
     /// calculate total area of original triangle
-    float total_triangle_area = cross_product.length() / 2;
+    float total_triangle_area = triangle.total_area;
     /// calculate areas of 3 smaller triangles formed by intersection point/original vertices
     float area_one = point_to_v2.cross(point_to_v3).length()/2;
     float area_two = point_to_v3.cross(point_to_v1).length()/2;
@@ -506,11 +499,37 @@ void add_ground_plane()
   triangles.push_back(triangle2);
 }
 
+/// precompute triangle properties before rendering
+void precompute_triangle_properties()
+{
+  /// loop thru all triangles in scene
+  for (Triangle &triangle : triangles)
+  {
+    /// calculate and store triangle edge vectors
+    triangle.edge1 = triangle.vertex1 - triangle.vertex2;
+    triangle.edge2 = triangle.vertex3 - triangle.vertex2;
+    /// calculate cross product and its magnitude
+    Vector3 cross_product = triangle.edge2.cross(triangle.edge1);
+    float cross_length = cross_product.length();
+    /// check if triangle is degnerate
+    triangle.is_degenerate = cross_length < 0.000001f;
+    /// skip if degenerate
+    if (triangle.is_degenerate)
+    {
+      continue;
+    }
+    /// calculate/store surface normal and total triangle area
+    triangle.surface_normal = cross_product.normalize();
+    triangle.total_area = cross_length / 2.0f;
+  }
+}
+
+
 /// cast camera rays and store rendered colors in pixel array
 void render_image()
 {
   /// define position, target view, up direction of camera
-  Vector3 cam_origin = Vector3{0, -9, 3};
+  Vector3 cam_origin = Vector3{6, -1.8f, 2.8f};
   Vector3 cam_lookat = Vector3{0, 0, 1};
   Vector3 cam_up = Vector3{0, 0, 1};
   
@@ -583,15 +602,20 @@ int main()
 
   /// load blue monkey on left
   // add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
-  add_object("smooth_monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
+  // add_object("smooth_monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
   /// load red rectangle on right
-  add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,-0.24f}, 0.1f, 8.0f);
+  // add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,-0.24f}, 0.1f, 8.0f);
+
+
+  add_object("duck.obj", Vector3{255,220,50}, 0.1f, Vector3{0,0,0}, 0.5f, 32.0f);
 
   add_ground_plane();
 
   // print number of triangles from OBJ file
   cout << "Triangles loaded: " << triangles.size() << endl;
 
+  /// precompute triangle properties
+  precompute_triangle_properties();
   /// render into pixel array
   render_image();
 
