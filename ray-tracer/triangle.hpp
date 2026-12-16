@@ -27,10 +27,6 @@ class Triangle
 
     /// whether triangle has vertex normals
     bool has_vertex_normals = false;
-
-    /// store triangle edge vectors
-    Vector3 edge1 = Vector3{0,0,0};
-    Vector3 edge2 = Vector3{0,0,0};
     /// store surface normal, triangle area
     Vector3 surface_normal = Vector3{0,0,0};
     float total_area = 0.0f;

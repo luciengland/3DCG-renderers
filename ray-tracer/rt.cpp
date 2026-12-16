@@ -5,26 +5,27 @@
 #include <iostream>
 #include <vector>
 #include <algorithm>
+#include <cmath>
 #include "Vector3.hpp"
 #include "triangle.hpp"
 #include "file_util.h"
 using namespace std;
 
 /// set width/height of output image
-const int width = 160;
-const int height = 160;
+const int width = 640;
+const int height = 640;
 
 /// array to store RGB values for every pixel
 unsigned char pixels[width * height * 3];
 
-/// store all triangles from OBJ file
+/// store all triangles in scene
 vector<Triangle> triangles;
 
 /// set default background color
-Vector3 background_color = Vector3{0,0,0};
+Vector3 background_color = Vector3{176,211,217};
 
 /// find distance to closest triangle intersected by a ray
-/// returns large value if no intersection found
+/// returns infinity if no intersection found
 float trace_ray_distance(Vector3 origin, Vector3 direction)
 /// origin: starting point of ray
 /// direction: direction ray travels
@@ -60,13 +61,11 @@ float trace_ray_distance(Vector3 origin, Vector3 direction)
     float t_intersection = -(surface_normal.dot(origin) + d_plane_offset) / denominator;
 
     /// skip invalid intersections, farther intersections, or intersections behind ray
-    /// std::isfinite() checkes that intersection distance is valid/finite 
+    /// std::isfinite() checkes that intersection distance is finite 
     if (!std::isfinite(t_intersection) || t_intersection > closest_t || t_intersection <= 0)
     {
       continue;
     }
-
-    // cout << unit_normal << " " << plane_offset << " " << ray_distance << endl;
 
     /// calculate 3D coordinates of intersection point
     Vector3 intersection_point = direction * t_intersection + origin;
@@ -74,7 +73,7 @@ float trace_ray_distance(Vector3 origin, Vector3 direction)
     Vector3 point_to_v1 = intersection_point - triangle.vertex1;
     Vector3 point_to_v2 = intersection_point - triangle.vertex2;
     Vector3 point_to_v3 = intersection_point - triangle.vertex3;
-    /// calculate total area of original triangle
+    /// get precomputed total area of triangle
     float total_triangle_area = triangle.total_area;
     /// calculate areas of 3 smaller triangles formed by intersection point/original vertices
     float area_one = point_to_v2.cross(point_to_v3).length()/2;
@@ -89,7 +88,7 @@ float trace_ray_distance(Vector3 origin, Vector3 direction)
     float weight_sum = weight_one + weight_two + weight_three;
     float weight_diff = abs(1-weight_sum);
 
-    /// if sum != original triangle's area intersection point is outside triangle
+    /// if sum differs from 1, intersection point is outside triangle
     if (weight_diff > 0.00001)
     {
         /// intersection point outside triangle
@@ -108,12 +107,9 @@ float trace_ray_distance(Vector3 origin, Vector3 direction)
 
 
 /// trace ray thru scene & calculate its resulting color
-/// bounces = max number of recursive reflection bounces 
+/// bounces = remaining ray tracing depth
 Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
 {
-  /// initialize ray color to background color
-  Vector3 color = Vector3{background_color.x, background_color.y, background_color.z};
-
   /// stop tracing reflections when no bounces remain
   if (bounces <= 0)
     return background_color;
@@ -142,7 +138,7 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     {
       continue;
     }
-    /// normalize perpendicular vector to get unit surface normal
+    /// get precomputed surface normal
     Vector3 surface_normal = triangle.surface_normal;    /// "abc"
 
     /// ensure surface normal faces against incoming ray
@@ -167,13 +163,11 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     float t_intersection = -(surface_normal.dot(origin) + d_plane_offset) / denominator;
 
     /// skip invalid intersections, farther intersections, or intersections behind ray
-    /// std::isfinite() checkes that intersection distance is valid/finite 
+    /// std::isfinite() checkes that intersection distance is finite 
     if (!std::isfinite(t_intersection) || t_intersection > closest_t || t_intersection <= 0)
     {
       continue;
     }
-
-    // cout << unit_normal << " " << plane_offset << " " << ray_distance << endl;
 
     /// calculate 3D coordinates of intersection point
     Vector3 intersection_point = direction * t_intersection + origin;
@@ -181,7 +175,7 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     Vector3 point_to_v1 = intersection_point - triangle.vertex1;
     Vector3 point_to_v2 = intersection_point - triangle.vertex2;
     Vector3 point_to_v3 = intersection_point - triangle.vertex3;
-    /// calculate total area of original triangle
+    /// get precomputed total area of triangle
     float total_triangle_area = triangle.total_area;
     /// calculate areas of 3 smaller triangles formed by intersection point/original vertices
     float area_one = point_to_v2.cross(point_to_v3).length()/2;
@@ -194,7 +188,7 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     /// sum proportions and compare against 1 to determine if inside triangle
     float weight_sum = weight_one + weight_two + weight_three;
     float weight_diff = abs(1-weight_sum);
-    /// if sum != original triangle's area intersection point is outside triangle
+    /// if sum differs from 1, intersection point is outside triangle
     if (weight_diff > 0.00001)
     {
         /// intersection point outside triangle
@@ -223,14 +217,15 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
           {
             /// normalize interpolated normal
             interpolated_normal = interpolated_normal.normalize();
+
+            /// ensure interpolated normal faces same as surface normal
+            if (interpolated_normal.dot(surface_normal) < 0.0f)
+            {
+              interpolated_normal = interpolated_normal * -1.0f;
+            }
+            /// store interpolated normal for shading
+            closest_shading_normal = interpolated_normal;
           }
-          /// ensure interpolated normal faces same as surface normal
-          if (interpolated_normal.dot(surface_normal) < 0.0f)
-          {
-            interpolated_normal = interpolated_normal * -1.0f;
-          }
-          /// store interpolated normal for shading
-          closest_shading_normal = interpolated_normal;
         }
 
         /// store surface info of closest intersecting triangle
@@ -253,7 +248,7 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   /// get reflectivity of closest intersecting triangle
   float reflectivity = closest_reflectivity;
   /// define direction from surface toward light source
-  Vector3 light_direction = Vector3{0.5,-1,1}.normalize();
+  Vector3 light_direction = Vector3{1,-0.5f,1}.normalize();
   /// calculate ambient lighting 
   Vector3 ambient = base_color * 0.1;
 
@@ -278,7 +273,6 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   /// calculate specular color 
   Vector3 specular_color = Vector3{255,255,255} * specular_intensity;
 
-  // if (false) /// temp disable shadows/testing
   /// cast shadow ray toward light source
   if (trace_ray_distance(closest_intersection_point + light_direction * 0.00001, light_direction) != INFINITY)
   {
@@ -289,7 +283,6 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
   /// initialize reflected color to black
   Vector3 reflection_color = Vector3{0,0,0};
 
-  // if (false) /// temp disable reflection/testing
   /// only trace reflected rays if surface is reflective
   if (reflectivity > 0.0f) 
   {
@@ -299,41 +292,35 @@ Vector3 trace_ray(Vector3 origin, Vector3 direction, int bounces = 3)
     /// offset reflection away from surface
     Vector3 reflection_origin = closest_intersection_point + reflection_direction * 0.0001f;
 
-    /// recursively trace reflected ray, reduce remaining bounces, multipy reflected color
+    /// recursively trace reflected ray, reduce remaining depth, scale color
     reflection_color = trace_ray(reflection_origin, reflection_direction, bounces - 1) * reflectivity;
     
-    /// color_final = (1 - reflectivity)(color_ambient + color_diffuse) + color_reflected
-    /// reduce diffuse and ambient lighting 
+    /// color_final = (1 - reflectivity)(color_ambient + color_diffuse + color_specular) + color_reflected
+    /// scale lighting
     diffuse *= (1.0f - reflectivity);
     ambient *= (1.0f - reflectivity);
     specular_color *= (1.0f - reflectivity);
   }
   /// combine ambient, diffuse, reflected colors
   Vector3 final_color = ambient + diffuse + specular_color + reflection_color;
-  /// store color
-  color = final_color;
+  /// return final ray color
+  return final_color;
 
-  /// return ray color
-  return color;
-}
+} /// end trace_ray()
 
 /// load obj file and return triangles w/ surface info
 vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,255,255}, 
-                  float reflectivity = 0.2f, float specular_strength = 0.5f, float specular_size = 32.0f)
+                float reflectivity = 0.2f, float specular_strength = 0.5f, float specular_size = 32.0f)
 {
   /// store loaded triangles
   vector<Triangle> loaded_triangles;
-
   /// read all lines from OBJ file into vector of strings
   std::vector<std::string> lines = readLines(path);
-  /// print number of lines read from OBJ file
-  // cout << "Number of lines: " << lines.size() << endl;
-
   /// store vertex positions ("v")
   vector<Vector3> vertices;
-  /// store vertex positions ("vt")
+  /// store texture coordinates ("vt")
   vector<Vector3> texture_coords;
-  /// store vertex positions ("vn")
+  /// store vertex normals ("vn")
   vector<Vector3> vertex_normals;
 
   /// loop thru each line of OBJ file
@@ -359,10 +346,7 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
       Vector3 vertex = Vector3{x,y,z};
       /// add vertex to vector of vertices
       vertices.push_back(vertex);
-      /// print vertex coordinates to verify
-      // cout << "Vertex: " << x << ", " << y << ", " << z << endl;
-      /// print original vertex line
-      // cout << "Vertex: " << line << endl;
+
     }
     /// if start with "vt"/texture coordinate
     else if (record[0] == "vt")
@@ -401,7 +385,7 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
       {
         /// split face into vertex/texture/normal
         vector<string> face_values = split(record[j], '/');
-        /// convert indices to integer (- 1 bc OBJ file indices start 1 & vector indicies start 0)
+        /// convert 1-based indices to 0-based vector
         int vertex_index = stoi(face_values[0]) - 1;
         /// initialize optional indices
         int texture_index = -1;
@@ -421,7 +405,6 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
         face_vertex_indices.push_back(vertex_index);
         face_texture_indices.push_back(texture_index);
         face_normal_indices.push_back(normal_index);
-        // cout << "Vertex index: " << vertex_index << endl;   /// print vertex index
       }
       /// convert face into triangle
       for (int j = 1; j +1 < face_vertex_indices.size(); j++)
@@ -438,7 +421,7 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
         int n2 = face_normal_indices[j];
         int n3 = face_normal_indices[j + 1];
 
-        /// check all normal indices valid
+        /// check all 3 normal indices valid
         if (n1 >= 0 && n1 < vertex_normals.size() &&
             n2 >= 0 && n2 < vertex_normals.size() &&
             n3 >= 0 && n3 < vertex_normals.size())
@@ -447,9 +430,9 @@ vector<Triangle> parse_obj(const string& path, Vector3 base_color = Vector3{255,
             triangle.normal1 = vertex_normals[n1];
             triangle.normal2 = vertex_normals[n2];
             triangle.normal3 = vertex_normals[n3];
+            /// indicate triangle has vertex normals
+            triangle.has_vertex_normals = true;
           }
-        /// idicate triangle has vertex normals
-        triangle.has_vertex_normals = true;
         /// add triangle to triangle vector
         loaded_triangles.push_back(triangle);
       }
@@ -489,8 +472,8 @@ void add_ground_plane()
   Vector3 v4 = Vector3{-6,6,0};
 
   /// surface info for ground plane
-  Vector3 base_color = Vector3{180,180,180};
-  float reflectivity = 0.4f;
+  Vector3 base_color = Vector3{59,102,13};
+  float reflectivity = 0.5f;
 
   Triangle triangle1 = Triangle{v1, v2, v3, base_color, reflectivity};
   Triangle triangle2 = Triangle{v1, v3, v4, base_color, reflectivity};
@@ -506,10 +489,10 @@ void precompute_triangle_properties()
   for (Triangle &triangle : triangles)
   {
     /// calculate and store triangle edge vectors
-    triangle.edge1 = triangle.vertex1 - triangle.vertex2;
-    triangle.edge2 = triangle.vertex3 - triangle.vertex2;
+    Vector3 edge1 = triangle.vertex1 - triangle.vertex2;
+    Vector3 edge2 = triangle.vertex3 - triangle.vertex2;
     /// calculate cross product and its magnitude
-    Vector3 cross_product = triangle.edge2.cross(triangle.edge1);
+    Vector3 cross_product = edge2.cross(edge1);
     float cross_length = cross_product.length();
     /// check if triangle is degnerate
     triangle.is_degenerate = cross_length < 0.000001f;
@@ -523,7 +506,6 @@ void precompute_triangle_properties()
     triangle.total_area = cross_length / 2.0f;
   }
 }
-
 
 /// cast camera rays and store rendered colors in pixel array
 void render_image()
@@ -552,19 +534,6 @@ void render_image()
     {
         /// calculate pixel's starting position in RGB array
         int pixel_index = y * width * 3 + x * 3;
-        
-        /// initialize pixel color to background color
-        unsigned char r = background_color.x;
-        unsigned char g = background_color.y;
-        unsigned char b = background_color.z;
-
-        // /// convert pixel coordinates into 3D coordinates (flip y-coord to match 3D coord system)
-        // Vector3 pixel_target
-        // {
-        //     x/(float)width * 2-1, -(y/(float)height * 2-1), 0
-        // };
-        // /// calculate direction from camera to target point
-        // Vector3 ray_direction = (pixel_target - cam_origin);
 
         /// map pixel coordinates onto camera plane
         float screen_x = x / (float)width * 2 - 1;
@@ -580,9 +549,9 @@ void render_image()
 
         /// clamp RGB components to valid color range
         /// b/c final_color calculation can > 255
-        r = std::clamp(color.x, 0.0f, 255.0f);
-        g = std::clamp(color.y, 0.0f, 255.0f);
-        b = std::clamp(color.z, 0.0f, 255.0f);
+        unsigned char r = std::clamp(color.x, 0.0f, 255.0f);
+        unsigned char g = std::clamp(color.y, 0.0f, 255.0f);
+        unsigned char b = std::clamp(color.z, 0.0f, 255.0f);
         
         /// store RGB values in pixel array
         pixels[pixel_index] = r;
@@ -595,36 +564,24 @@ void render_image()
 /// ---------------------------------- MAIN -----------------------------------
 int main()
 {
-  /// load triangles from OBJ file
-  // triangles = parse_obj("ex.obj");
-  // triangles = parse_obj("monkey.obj");
-  // triangles = parse_obj("monkey.obj", Vector3{50,120,255}, 0.2f);
-
-  /// load blue monkey on left
-  // add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
   // add_object("smooth_monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
-  /// load red rectangle on right
-  // add_object("ex.obj", Vector3{255,50,50}, 0.1f, Vector3{1.5f,0,-0.24f}, 0.1f, 8.0f);
 
-
+  /// load duck model and assign surface properties
   add_object("duck.obj", Vector3{255,220,50}, 0.1f, Vector3{0,0,0}, 0.5f, 32.0f);
-
+  /// reflective ground
   add_ground_plane();
 
   // print number of triangles from OBJ file
   cout << "Triangles loaded: " << triangles.size() << endl;
-
   /// precompute triangle properties
   precompute_triangle_properties();
   /// render into pixel array
   render_image();
-
+  cout << endl; /// new line
   /// save completed pixel array as PNG image
   stbi_write_png("image1.png", width, height, 3, pixels, width * 3);
 
   /// program end successfully
   return 0;
 }  
-
-// g++ rt.cpp Vector3.cpp -o rt
 
