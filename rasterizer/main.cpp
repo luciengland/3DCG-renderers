@@ -8,6 +8,7 @@
 #include "triangleVertices.h"
 #include "roomVertices.h"
 #include "screenVertices.h"
+#include "floorVertices.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -156,6 +157,26 @@ int main()
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
+    /// create vertex array and buffer for floor geometry
+    unsigned int VAO_floor, VBO_floor;
+    glGenVertexArrays(1, &VAO_floor);
+    glGenBuffers(1, &VBO_floor);
+    /// upload floor data to buffer
+    glBindVertexArray(VAO_floor);
+    glBindBuffer(GL_ARRAY_BUFFER, VBO_floor);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(floorVertices), floorVertices, GL_STATIC_DRAW);
+    /// configure vertex position attribute
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    /// configure texture coordinate attribute
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    /// configure vertex normal attribute
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    /// unbind vertex array/buffer to prevent accidental mod
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
     
     /// get shader uniform locations for transformation matrices
     int modelToWorldPointer = glGetUniformLocation(shaderProgramTriangle, "modelToWorld");
@@ -208,8 +229,18 @@ int main()
     /// rotate around x and y
     {
         0, -0.5f, 0, 0, //
-        0, 0, 0.5f, -1.0f, //
+        0, 0, 0.5f, -1.09f, //
         0.5f, 0, 0, -5.0f, //
+        0, 0, 0, 1, // 
+    };
+
+    /// define floor transformation matrix
+    float modelToWorld_floor[] = 
+    /// rotate around x and y
+    {
+        1, 0, 0, 0, //
+        0, 1, 0, 0, //
+        0, 0, 1, 0, //
         0, 0, 0, 1, // 
     };
 
@@ -415,12 +446,27 @@ int main()
         glBindVertexArray(VAO_Triangle_room);
         glDrawArrays(GL_TRIANGLES, 0, 24);
 
+        /// render floor model using model shader prog
+        glUseProgram(modelShaderProgram);
+        /// set floor color to green
+        glUniform3f(modelColorPointer, 0.35f, 0.5f, 0.25f);
+        /// send camera position to model shader
+        glUniform3f(cameraPositionPointer, camera_x, 0.0f, camera_z);
+        /// send floor and camera transformation matrices to model shader
+        glUniformMatrix4fv(modelModelToWorldPointer, 1, GL_TRUE, modelToWorld_floor);
+        glUniformMatrix4fv(modelWorldToCameraPointer, 1, GL_TRUE, worldToCamera);
+        glUniformMatrix4fv(modelProjectionPointer, 1, GL_TRUE, projection);
+        glUniformMatrix4fv(modelToClippingSpacePointer, 1, GL_TRUE, toClippingSpace);
+        /// bind floor vertex array and draw model
+        glBindVertexArray(VAO_floor);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+
         /// render duck model using model shader prog
         glUseProgram(modelShaderProgram);
         /// set model color to yellow
         glUniform3f(modelColorPointer, 1.0f, 0.85f, 0.1f);
-        /// send camera position to model shader
-        glUniform3f(cameraPositionPointer, camera_x, 0.0f, camera_z);
+        // /// send camera position to model shader
+        // glUniform3f(cameraPositionPointer, camera_x, 0.0f, camera_z);
         /// send duck and camera transformation matrices to model shader
         glUniformMatrix4fv(modelModelToWorldPointer, 1, GL_TRUE, modelToWorld_duck);
         glUniformMatrix4fv(modelWorldToCameraPointer, 1, GL_TRUE, worldToCamera);
@@ -452,6 +498,8 @@ int main()
     glDeleteProgram(shaderProgramTriangle);
     glDeleteVertexArrays(1, &VAO_duck);
     glDeleteBuffers(1, &VBO_duck);
+    glDeleteVertexArrays(1, &VAO_floor);
+    glDeleteBuffers(1, &VBO_floor);
     glDeleteProgram(modelShaderProgram);
 
     /// terminate GLFW and exit program
