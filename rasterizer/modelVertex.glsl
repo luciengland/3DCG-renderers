@@ -7,6 +7,8 @@ layout (location = 2) in vec3 normal;
 
 /// output surface normal to fragment shader
 out vec3 surfaceNormal;
+/// output world position to fragment shader
+out vec3 worldPosition;
 
 /// transformation matrices (from main.cpp)
 uniform mat4 modelToWorld;
@@ -18,6 +20,8 @@ void main()
 {
     /// transform surface normal to world space
     surfaceNormal = mat3(transpose(inverse(modelToWorld))) * normal;
+    /// transform vertex position to world space
+    worldPosition = vec3(modelToWorld * vec4(position, 1.0));
     /// transform vertex position into clipping space
     gl_Position = toClippingSpace * projection * worldToCamera * modelToWorld * vec4(position, 1.0);
 }

@@ -169,6 +169,8 @@ int main()
     int modelToClippingSpacePointer = glGetUniformLocation(modelShaderProgram, "toClippingSpace");
     /// get model shader uniform location for model color
     int modelColorPointer = glGetUniformLocation(modelShaderProgram, "modelColor");
+    /// get model shader uniform location for camera position
+    int cameraPositionPointer = glGetUniformLocation(modelShaderProgram, "cameraPosition");
 
     /// define near and far clipping planes for camera
     float nearPlane = 0.1f;
@@ -203,11 +205,11 @@ int main()
 
     /// scale/move duck model
     float modelToWorld_duck[] = 
-    /// rotate -90 degrees x-axis and position
+    /// rotate around x and y
     {
-        1, 0, 0, 0, //
-        0, 0, 1, 0, //
-        0, -1, 0, -5, //
+        0, -0.5f, 0, 0, //
+        0, 0, 0.5f, -1.0f, //
+        0.5f, 0, 0, -5.0f, //
         0, 0, 0, 1, // 
     };
 
@@ -234,7 +236,7 @@ int main()
     {
         (nearPlane / right), 0, 0, 0, //
         0, (nearPlane / top), 0, 0, //
-        0, 0, 2 / (farPlane - nearPlane), (farPlane + nearPlane) / (farPlane - nearPlane), ///
+        0, 0, -2 / (farPlane - nearPlane), -(farPlane + nearPlane) / (farPlane - nearPlane), ///
         0, 0, 0, 1, // 
     };
 
@@ -417,6 +419,8 @@ int main()
         glUseProgram(modelShaderProgram);
         /// set model color to yellow
         glUniform3f(modelColorPointer, 1.0f, 0.85f, 0.1f);
+        /// send camera position to model shader
+        glUniform3f(cameraPositionPointer, camera_x, 0.0f, camera_z);
         /// send duck and camera transformation matrices to model shader
         glUniformMatrix4fv(modelModelToWorldPointer, 1, GL_TRUE, modelToWorld_duck);
         glUniformMatrix4fv(modelWorldToCameraPointer, 1, GL_TRUE, worldToCamera);
