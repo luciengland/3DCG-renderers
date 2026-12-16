@@ -22,7 +22,7 @@ unsigned char pixels[width * height * 3];
 vector<Triangle> triangles;
 
 /// set default background color
-Vector3 background_color = Vector3{176,211,217};
+Vector3 background_color = Vector3{70,70,70};
 
 /// find distance to closest triangle intersected by a ray
 /// returns infinity if no intersection found
@@ -472,7 +472,7 @@ void add_ground_plane()
   Vector3 v4 = Vector3{-6,6,0};
 
   /// surface info for ground plane
-  Vector3 base_color = Vector3{59,102,13};
+  Vector3 base_color = Vector3{55,55,55};
   float reflectivity = 0.5f;
 
   Triangle triangle1 = Triangle{v1, v2, v3, base_color, reflectivity};
@@ -511,8 +511,8 @@ void precompute_triangle_properties()
 void render_image()
 {
   /// define position, target view, up direction of camera
-  Vector3 cam_origin = Vector3{6, -1.8f, 2.8f};
-  Vector3 cam_lookat = Vector3{0, 0, 1};
+  Vector3 cam_origin = Vector3{9.5f, 0, 3.5f};
+  Vector3 cam_lookat = Vector3{0, 0, 0.5f};
   Vector3 cam_up = Vector3{0, 0, 1};
   
   /// calculate camera's orientation
@@ -566,8 +566,10 @@ int main()
 {
   // add_object("smooth_monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{-1.5f,0,0}, 0.8f, 16.0f);
 
-  /// load duck model and assign surface properties
-  add_object("duck.obj", Vector3{255,220,50}, 0.1f, Vector3{0,0,0}, 0.5f, 32.0f);
+  /// load duck model on left
+  add_object("duck.obj", Vector3{255,220,50}, 0.1f, Vector3{0,-1.5f,0}, 0.5f, 32.0f);
+  /// load blue monkey on right
+  add_object("monkey.obj", Vector3{50,120,255}, 0.2f, Vector3{0,1.5f,0}, 0.8f, 16.0f);
   /// reflective ground
   add_ground_plane();
 
